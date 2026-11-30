@@ -42,6 +42,8 @@ private:
 	//keyboard inputs ALL 256
 	bool keys[KEY_KEY_CODES_COUNT];
 
+	
+
 	enum PlayerAnimation 
 	{
 		IDLE,
