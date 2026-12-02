@@ -19,11 +19,11 @@ private:
 	IVideoDriver* driver;
 	ISceneCollisionManager* collisionManager;
 	ICameraSceneNode* camera;
-
-	ISceneNodeAnimator* gravityAnimator;
+	//ISceneNodeAnimator* gravityAnimator;
+	ISceneNodeAnimatorCollisionResponse* collisionAnimator;
 	std::vector<Bullet*> bullets; //This is multiple bullets so vector
 	vector3df movement;
-	vector3df velocity;
+	//vector3df velocity;
 
 	f32 moveSpeed;//f32 is used for these, literaly float
 	f32 jumpForce;
@@ -32,9 +32,11 @@ private:
 	//Jumping and count for double jump
 	int jumpCount;
 	const int maxJumps = 2;
+	bool jumpRequested;
 
 	bool grounded;
 	bool shooting;
+
 
 	f32 shootCooldown;
 	f32 shootTimer;
@@ -67,6 +69,7 @@ public:
 	bool LoadPlayer(const io::path& modelPath, const vector3df& spawnPosition);
 
 	void SetCamera(ICameraSceneNode* cam);
+	void SetWorldCollision(ITriangleSelector* selector);
 
 	void Update(f32 deltaTime);
 
@@ -75,6 +78,8 @@ public:
 
 	void Shoot();
 	IAnimatedMeshSceneNode* GetPlayer();
+
+
 };
 
 

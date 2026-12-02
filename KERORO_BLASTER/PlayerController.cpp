@@ -13,6 +13,7 @@ PlayerController::PlayerController(
 
 	player = nullptr;
 	camera = nullptr;
+	collisionAnimator = nullptr;
 
 	//movement
 	moveSpeed = 15.0f;
@@ -20,16 +21,17 @@ PlayerController::PlayerController(
 	gravity = 50.0f;
 
 	jumpCount = 0;
+	jumpRequested = false;
 
 	//player sates
-	grounded = false;
+	grounded = true;
 	shooting = false;
 
 	//shooting cooldown: Keroro has a cool down 
 	shootCooldown = 0.5f;
 	shootTimer = 0.0f;
 
-	velocity = vector3df(0, 0, 0);
+	movement = vector3df(0, 0, 0);
 
 	//animation
 	currentAnimation = IDLE;
@@ -70,12 +72,24 @@ bool PlayerController::LoadPlayer(const io::path& modelPath, const vector3df& sp
 	//keropoint in cc  
 	player->setPosition(spawnPosition);
 
-	player->setScale(vector3df(1, 1, 1));
+	player->setScale(vector3df(3,3,3));
 
 	player->setAnimationSpeed(24);
 	player->setFrameLoop(1, 24);
 	player->setLoopMode(true);
 	player->setMaterialFlag(EMF_LIGHTING, false);
+
+	//load Textures
+	ITexture* texture0 = driver->getTexture("Resources/keroroT/acmat_0_Diffuse.png");
+	ITexture* texture1 = driver->getTexture("Resources/keroroT/acmat_1_Diffuse.png");
+	ITexture* texture2 = driver->getTexture("Resources/keroroT/acmat_2_Diffuse.png");
+
+	if (player->getMaterialCount() >= 3) 
+	{
+		player->getMaterial(0).setTexture(0, texture0);
+		player->getMaterial(1).setTexture(0, texture1);
+		player->getMaterial(2).setTexture(0, texture2);
+	}
 
 	return true;
 }
@@ -85,12 +99,42 @@ void PlayerController::SetCamera(ICameraSceneNode* cam)
 {
 	camera = cam;
 }
+//World collision 
+void PlayerController::SetWorldCollision(ITriangleSelector* selector) 
+{
+	if (!player || !selector) 
+	{
+		return;
+	}
 
+	//radius for the platform this is adjustable 
+	vector3df radius(1.0f, 2.0f, 1.0f);
+	//gravity 
+	vector3df gravityVector(0, -gravity, 0);
+
+	//collision ellipsoid 
+	vector3df translation(0, 2.0f, 0);
+	
+	collisionAnimator = smgr->createCollisionResponseAnimator(selector, player, radius, gravityVector, translation);
+	if (collisionAnimator) 
+	{
+		player->addAnimator(collisionAnimator);
+
+		//the player node retains the animator
+		collisionAnimator->drop();
+	}
+
+}
 //Controls when its down
 void PlayerController::OnKeyDown(EKEY_CODE key) 
 {
 	if (key < KEY_KEY_CODES_COUNT) 
 	{
+		//request jump once per Space press 
+		if (key == KEY_SPACE && !keys[key])
+		{
+			jumpRequested = true;
+		}
 		keys[key] = true;
 	}
 }
@@ -130,13 +174,14 @@ void PlayerController::UpdateMovement(f32 deltaTime)
 	}
 	if (keys[KEY_KEY_A])
 	{
-		movement -= right;
+		movement += right;
 	}
 	//rotate 
 	if (movement.getLengthSQ() > 0) 
 	{
 		movement.normalize();
-		player->setRotation(vector3df(0, atan2(movement.X, movement.Z) * RADTODEG, 0));
+		f32 angle = atan2(movement.X, movement.Z) * RADTODEG;
+		player->setRotation(vector3df(0, angle, 0));
 	}
 	//speed
 	vector3df horizontalMovement = movement * moveSpeed * deltaTime;
@@ -146,23 +191,31 @@ void PlayerController::UpdateMovement(f32 deltaTime)
 //jump and double jump 
 void PlayerController::UpdateJump(f32 deltaTime) 
 {
-	if (!player) 
+	if (!player|| !collisionAnimator) 
 	{
 		return;
 	}
-	vector3df position = player->getPosition();
-	//gravity 
-	velocity.Y -= gravity * deltaTime;
-	position.Y += velocity.Y * deltaTime;
-	//ground check, temporary and add collision later
-	if (position.Y <= 0) 
+
+	//jump request 
+	if (jumpRequested) 
 	{
-		position.Y = 0;
-		velocity.Y = 0;
-		grounded = true;
+		if (jumpCount < maxJumps) 
+		{
+			collisionAnimator->jump(jumpForce);
+			jumpCount++;
+		}
+
+		jumpRequested = false;
+	}
+	//falling 
+	grounded = !collisionAnimator->isFalling();
+
+	//reset jump count 
+	if (grounded)
+	{
 		jumpCount = 0;
 	}
-	player->setPosition(position);
+	
 }
 
 //shooting
