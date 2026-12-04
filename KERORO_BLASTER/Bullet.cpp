@@ -14,7 +14,7 @@ Bullet::Bullet(ISceneManager* sceneManager, vector3df position, vector3df direct
 	if (node) 
 	{
 		node->setMaterialFlag(EMF_LIGHTING, false);
-		node->getMaterial(0).DiffuseColor = SColor(255, 255, 255, 0);
+		node->getMaterial(0).DiffuseColor = SColor(255, 0, 0, 0);
 	}
 	else 
 	{

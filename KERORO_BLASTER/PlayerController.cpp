@@ -17,8 +17,9 @@ PlayerController::PlayerController(
 
 	//movement
 	moveSpeed = 15.0f;
-	jumpForce = 25.0f;
-	gravity = 50.0f;
+	jumpForce = 22.0f;
+	gravity = 55.0f;
+	verticalVelocity = 0.0f;
 
 	jumpCount = 0;
 	jumpRequested = false;
@@ -110,7 +111,7 @@ void PlayerController::SetWorldCollision(ITriangleSelector* selector)
 	//radius for the platform this is adjustable 
 	vector3df radius(1.0f, 2.0f, 1.0f);
 	//gravity 
-	vector3df gravityVector(0, -gravity, 0);
+	vector3df gravityVector(0, 0, 0);
 
 	//collision ellipsoid 
 	vector3df translation(0, 2.0f, 0);
@@ -180,7 +181,8 @@ void PlayerController::UpdateMovement(f32 deltaTime)
 	if (movement.getLengthSQ() > 0) 
 	{
 		movement.normalize();
-		f32 angle = atan2(movement.X, movement.Z) * RADTODEG;
+		f32 rotationOffset = 180.0f;
+		f32 angle = (atan2(movement.X, movement.Z) * RADTODEG + rotationOffset);
 		player->setRotation(vector3df(0, angle, 0));
 	}
 	//speed
@@ -195,26 +197,40 @@ void PlayerController::UpdateJump(f32 deltaTime)
 	{
 		return;
 	}
-
-	//jump request 
+	//tracking position
+	static f32 lastY = player->getPosition().Y;
+	f32 currentY = player->getPosition().Y;
+	//vertical velocity logic
+	if (verticalVelocity <= 0.0f && fabs(currentY - lastY) < 0.001f) 
+	{
+		grounded = true;
+		jumpCount = 0;
+		verticalVelocity = -2.0f;
+	}
+	else
+	{
+		grounded = false;
+		
+	}
+	//double jump
 	if (jumpRequested) 
 	{
 		if (jumpCount < maxJumps) 
 		{
-			collisionAnimator->jump(jumpForce);
+			verticalVelocity = jumpForce;
 			jumpCount++;
+			grounded = false;
 		}
-
 		jumpRequested = false;
 	}
-	//falling 
-	grounded = !collisionAnimator->isFalling();
 
-	//reset jump count 
-	if (grounded)
-	{
-		jumpCount = 0;
-	}
+	verticalVelocity -= gravity * deltaTime;
+
+	vector3df pos = player->getPosition();
+	lastY = pos.Y;
+	pos.Y += verticalVelocity * deltaTime;
+	player->setPosition(pos);
+	
 	
 }
 
@@ -243,8 +259,7 @@ void PlayerController::Shoot()
 		return;
 	}
 	vector3df direction = player->getRotation();
-
-	f32 angle = direction.Y * DEGTORAD;
+	f32 angle = (direction.Y-180.0f) * DEGTORAD;
 	//the bullet spawns in front of Keroro 
 	vector3df forward(sin(angle), 0, cos(angle));
 
@@ -295,14 +310,19 @@ void PlayerController::UpdateAnimation()
 	switch (currentAnimation) 
 	{
 	case IDLE:
-		player->setFrameLoop(1, 24);
+		player->setAnimationSpeed(24);
+		player->setFrameLoop(1, 23);
 		break;
 	case RUN:
-		player->setFrameLoop(25, 48);
+		player->setAnimationSpeed(30);
+		player->setFrameLoop(25, 47);
 		break;
 	case JUMP:
+		player->setAnimationSpeed(18);
 		player->setFrameLoop(49, 72);
+		break;
 	case SHOOT:
+		player->setAnimationSpeed(24);
 		player->setFrameLoop(73, 96);
 		break;
 	}

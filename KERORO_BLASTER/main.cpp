@@ -96,7 +96,7 @@ int main()
 	GameEventReceiver receiver;
 	
 
-	IrrlichtDevice* device = createDevice(EDT_OPENGL, dimension2d<u32>(1280, 720), 32, false, false, false, &receiver);
+	IrrlichtDevice* device = createDevice(EDT_OPENGL, dimension2d<u32>(1280, 720), 32, false, false, true, &receiver);
 
 	if (!device) 
 	{
@@ -125,6 +125,7 @@ int main()
 
 	//CREATE CAMERA
 	ICameraSceneNode* camera = smgr->addCameraSceneNode(nullptr,vector3df(0, 10, -15),vector3df(0, 0, 0));
+	camera->setFOV(65.0f * DEGTORAD);
 
 	//CREATE KERORO
 	PlayerController playerController(smgr, driver, smgr->getSceneCollisionManager());
@@ -172,15 +173,22 @@ int main()
 		if (playerController.GetPlayer()) 
 		{
 			vector3df playerPosition = playerController.GetPlayer()->getPosition();
-			camera->setPosition(playerPosition + vector3df(0, 8, -12));
-			camera->setTarget(playerPosition + vector3df(0, 2, 0));
+
+			camera->setPosition(playerPosition + vector3df(0.0f, 3.8f, -7.5f));
+			camera->setTarget(playerPosition + vector3df(0.0f, 2.5f, 4.0f));
+
+			camera->updateAbsolutePosition();
+			
+			
 		}
 		//draw scene 
 		driver->beginScene(true, true, SColor(255, 100, 150, 200));
 		smgr->drawAll();
 		gui->drawAll();
+		
 
 		driver->endScene();
+
 
 		int fps = driver->getFPS();
 

@@ -28,6 +28,7 @@ private:
 	f32 moveSpeed;//f32 is used for these, literaly float
 	f32 jumpForce;
 	f32 gravity;
+	f32 verticalVelocity;
 
 	//Jumping and count for double jump
 	int jumpCount;
