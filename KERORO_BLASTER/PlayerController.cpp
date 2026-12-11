@@ -1,4 +1,6 @@
 #include "PlayerController.h"
+#include <cmath>
+
 
 PlayerController::PlayerController(
 	ISceneManager* sceneManager,
@@ -31,8 +33,20 @@ PlayerController::PlayerController(
 	//shooting cooldown: Keroro has a cool down 
 	shootCooldown = 0.5f;
 	shootTimer = 0.0f;
+	shootAnimatorTimer = 0.0f;
 
 	movement = vector3df(0, 0, 0);
+
+	//camera settings
+	cameraYaw = 0.0f;
+	cameraPitch = 10.0f;
+	cameraDistance = 8.5f;
+
+	rightMouseDown = false;
+	mousePositionInitialized = false;
+
+	lastMouseX = 0;
+	lastMouseY = 0;
 
 	//animation
 	currentAnimation = IDLE;
@@ -92,6 +106,8 @@ bool PlayerController::LoadPlayer(const io::path& modelPath, const vector3df& sp
 		player->getMaterial(2).setTexture(0, texture2);
 	}
 
+
+	
 	return true;
 }
 
@@ -114,7 +130,7 @@ void PlayerController::SetWorldCollision(ITriangleSelector* selector)
 	vector3df gravityVector(0, 0, 0);
 
 	//collision ellipsoid 
-	vector3df translation(0, 2.0f, 0);
+	vector3df translation(0, 1.521f, 0);
 	
 	collisionAnimator = smgr->createCollisionResponseAnimator(selector, player, radius, gravityVector, translation);
 	if (collisionAnimator) 
@@ -148,6 +164,75 @@ void PlayerController::OnKeyUp(EKEY_CODE key)
 	}
 }
 
+void PlayerController::OnRightMouseDown() 
+{
+	rightMouseDown = true;
+	mousePositionInitialized = false;
+}
+
+void PlayerController::OnRightMouseUp() 
+{
+	rightMouseDown = false;
+	mousePositionInitialized = false;
+}
+void PlayerController::OnMouseMove(s32 x, s32 y)
+{
+	if (!rightMouseDown) 
+	{
+		return;
+	}
+
+	if (!mousePositionInitialized)
+	{
+		lastMouseX = x;
+		lastMouseY = y;
+		mousePositionInitialized = true;
+		return;
+	}
+
+	s32 deltaX = x - lastMouseX;
+	s32 deltaY = y - lastMouseY;
+
+	lastMouseX = x;
+	lastMouseY = y;
+
+	//sensitivity
+	cameraYaw += deltaX * 0.3f;
+	cameraPitch -= deltaY * 0.3f;
+
+	//vertical limits
+	if (cameraPitch > 60.0f) 
+	{
+		cameraPitch = 60.0f;
+	}
+
+	if (cameraPitch < -10.0f) 
+	{
+		cameraPitch = -10.0f;
+	}
+}
+
+//update kamera position and rotation 
+void PlayerController::UpdateCamera() 
+{
+	if (!player || !camera) 
+	{
+		return;
+	}
+
+	vector3df playerPosition = player->getPosition();
+
+	f32 yaw = cameraYaw * DEGTORAD;
+	f32 pitch = cameraPitch * DEGTORAD;
+
+	f32 horizontalDistance = cameraDistance * cosf(pitch);
+
+	vector3df cameraOffset(sinf(yaw) * horizontalDistance, cameraDistance * sinf(pitch), -cosf(yaw) * horizontalDistance);
+	vector3df targetPosition = playerPosition + vector3df(0, 2.5f, 0);
+	camera->setPosition(targetPosition + cameraOffset);
+	camera->setTarget(targetPosition);
+	camera->updateAbsolutePosition();
+}
 //Keroro movement
 void PlayerController::UpdateMovement(f32 deltaTime) 
 {
@@ -272,7 +357,11 @@ void PlayerController::Shoot()
 	Bullet* bullet = new Bullet(smgr, spawnPosition, forward);
 	//store the bullet so it can be updated 
 	bullets.push_back(bullet);
+
+	shootAnimatorTimer = 1.0f;
 	shooting = true;
+
+	currentAnimation = IDLE;
 }
 
 //animation 
@@ -311,18 +400,22 @@ void PlayerController::UpdateAnimation()
 	{
 	case IDLE:
 		player->setAnimationSpeed(24);
+		player->setLoopMode(true);
 		player->setFrameLoop(1, 23);
 		break;
 	case RUN:
 		player->setAnimationSpeed(30);
+		player->setLoopMode(true);
 		player->setFrameLoop(25, 47);
 		break;
 	case JUMP:
 		player->setAnimationSpeed(18);
+		player->setLoopMode(true);
 		player->setFrameLoop(49, 72);
 		break;
 	case SHOOT:
 		player->setAnimationSpeed(24);
+		player->setLoopMode(false);
 		player->setFrameLoop(73, 96);
 		break;
 	}
@@ -335,9 +428,21 @@ void PlayerController::Update(f32 deltaTime)
 	{
 		return;
 	}
+	//update shoot animation
+	if (shootAnimatorTimer > 0.0f) 
+	{
+		shootAnimatorTimer -= deltaTime;
+
+		if (shootAnimatorTimer < 0.0f) 
+		{
+			shootAnimatorTimer = 0.0f;
+		}
+	}
 	UpdateMovement(deltaTime);
 	UpdateJump(deltaTime);
 	UpdateShooting(deltaTime);
+	shooting = (shootAnimatorTimer > 0.0f);
+
 	UpdateAnimation();
 	//update every bullet 
 	for (auto it = bullets.begin(); it != bullets.end();) 
@@ -355,7 +460,7 @@ void PlayerController::Update(f32 deltaTime)
 			++it;
 		}
 	}
-	shooting = false;
+	//shooting = false;
 }
 //animation helper to return Keroro animated scene node 
 IAnimatedMeshSceneNode* PlayerController::GetPlayer()

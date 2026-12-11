@@ -1,5 +1,6 @@
 #include <irrlicht.h>
 #include "PlayerController.h"
+
 //#include "PlayerController.cpp"
 
 
@@ -44,17 +45,31 @@ public:
 			
 		}
 
-		if (event.EventType == EET_MOUSE_INPUT_EVENT)
+		if (event.EventType == EET_MOUSE_INPUT_EVENT) 
 		{
-			if (event.MouseInput.Event == irr::EMIE_LMOUSE_PRESSED_DOWN)
+			if (event.MouseInput.Event == EMIE_LMOUSE_PRESSED_DOWN)
 			{
-				controller->OnKeyDown(irr::KEY_LBUTTON);
+				controller->OnKeyDown(KEY_LBUTTON);
 			}
-			if (event.MouseInput.Event == irr::EMIE_LMOUSE_LEFT_UP)
+			else if (event.MouseInput.Event == EMIE_LMOUSE_LEFT_UP) 
 			{
-				controller->OnKeyUp(irr::KEY_LBUTTON);
+				controller->OnKeyUp(KEY_LBUTTON);
 			}
-			
+
+			if (event.MouseInput.Event == EMIE_RMOUSE_PRESSED_DOWN)
+			{
+				controller->OnRightMouseDown();
+			}
+			else if (event.MouseInput.Event == EMIE_RMOUSE_LEFT_UP) 
+			{
+				controller->OnRightMouseUp();
+			}
+
+			//mouse movement
+			if (event.MouseInput.Event == EMIE_MOUSE_MOVED) 
+			{
+				controller->OnMouseMove(event.MouseInput.X, event.MouseInput.Y);
+			}
 		}
 		return false;
 	}
@@ -70,16 +85,21 @@ void AddStageCollision(ISceneNode* node, IMetaTriangleSelector* metaSelector, IS
 	//mesh checker
 	IMeshSceneNode* meshNode = dynamic_cast<IMeshSceneNode*>(node);
 
-	if (meshNode && meshNode->getMesh()) 
+	if (node->getName() == "KeroPoint")
+	{
+		return;
+	}
+	if (meshNode && meshNode->getMesh())
 	{
 		ITriangleSelector* selector = smgr->createTriangleSelector(meshNode->getMesh(), meshNode);
 
-		if (selector) 
+		if (selector)
 		{
 			metaSelector->addTriangleSelector(selector);
 			selector->drop();
 		}
 	}
+	
 
 	//checking nodes 
 	const list<ISceneNode*>& children = node->getChildren();
@@ -136,6 +156,7 @@ int main()
 
 	if (!keroPoint) 
 	{
+		metaSelector->drop();
 		device->drop();
 		return 1;
 	}
@@ -143,6 +164,7 @@ int main()
 
 	if (!playerController.LoadPlayer("Resources/KERORO2.b3d", spawnPosition)) 
 	{
+		metaSelector->drop();
 		device->drop();
 		return 1;
 	}
@@ -169,18 +191,9 @@ int main()
 
 		playerController.Update(deltaTime);
 
-		//camera follow 
-		if (playerController.GetPlayer()) 
-		{
-			vector3df playerPosition = playerController.GetPlayer()->getPosition();
+		playerController.UpdateCamera();
 
-			camera->setPosition(playerPosition + vector3df(0.0f, 3.8f, -7.5f));
-			camera->setTarget(playerPosition + vector3df(0.0f, 2.5f, 4.0f));
-
-			camera->updateAbsolutePosition();
-			
-			
-		}
+		
 		//draw scene 
 		driver->beginScene(true, true, SColor(255, 100, 150, 200));
 		smgr->drawAll();

@@ -23,7 +23,7 @@ private:
 	ISceneNodeAnimatorCollisionResponse* collisionAnimator;
 	std::vector<Bullet*> bullets; //This is multiple bullets so vector
 	vector3df movement;
-	//vector3df velocity;
+	
 
 	f32 moveSpeed;//f32 is used for these, literaly float
 	f32 jumpForce;
@@ -38,14 +38,24 @@ private:
 	bool grounded;
 	bool shooting;
 
-
+	//shootig
 	f32 shootCooldown;
 	f32 shootTimer;
+	f32 shootAnimatorTimer;
 
 	//keyboard inputs ALL 256
 	bool keys[KEY_KEY_CODES_COUNT];
 
-	
+	//camera rotation
+	f32 cameraYaw;
+	f32 cameraPitch;
+	f32 cameraDistance;
+
+	bool rightMouseDown;
+	bool mousePositionInitialized;
+
+	s32 lastMouseX;
+	s32 lastMouseY;
 
 	enum PlayerAnimation 
 	{
@@ -76,6 +86,13 @@ public:
 
 	void OnKeyDown(EKEY_CODE key);
 	void OnKeyUp(EKEY_CODE key);
+	
+	void OnMouseMove(s32 x, s32 y);
+	void OnRightMouseDown();
+	void OnRightMouseUp();
+
+	//camera 
+	void UpdateCamera();
 
 	void Shoot();
 	IAnimatedMeshSceneNode* GetPlayer();
