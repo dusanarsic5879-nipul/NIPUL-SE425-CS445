@@ -24,6 +24,7 @@ private:
 	std::vector<Bullet*> bullets; //This is multiple bullets so vector
 	vector3df movement;
 	
+	
 
 	f32 moveSpeed;//f32 is used for these, literaly float
 	f32 jumpForce;

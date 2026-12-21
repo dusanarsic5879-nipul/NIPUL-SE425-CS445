@@ -46,6 +46,7 @@ void GameManager::SetMission(MissionType mission)
 			break;
 		case MISSION_HERO:
 			SetObjective(L"Find Chiyo's 5 friends", 5);
+			break;
 		case MISSION_NETURAL:
 			SetObjective(L"Reach Pekopon Tower", 0);
 			break;

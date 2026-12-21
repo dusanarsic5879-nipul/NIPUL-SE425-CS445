@@ -1,8 +1,7 @@
 #include <irrlicht.h>
 #include "PlayerController.h"
-
-//#include "PlayerController.cpp"
-
+#include "GameManager.h"
+#include "Menu.h"
 
 using namespace irr;
 using namespace core;
@@ -11,43 +10,112 @@ using namespace video;
 using namespace io;
 using namespace gui;
 
-class GameEventReceiver :public irr::IEventReceiver
+class GameEventReceiver :public IEventReceiver
 {
 private:
 		PlayerController* controller;
+		Menu* menu;
+		GameManager* gameManager;
+
+		MenuAction menuAction;
+		bool enterPressed;
+
 public:
-	GameEventReceiver() :controller(nullptr)
+	GameEventReceiver()
 	{
-		
+		controller = nullptr;
+		menu = nullptr;
+		gameManager = nullptr;
+
+		menuAction = MENU_ACTION_NONE;
+		enterPressed = false;
 	}
 
 	void SetController(PlayerController* playerController) 
 	{
 		controller = playerController;
 	}
+	void SetMenu(Menu* menuSystem) 
+	{
+		menu = menuSystem;
+	}
+	void SetGameManager(GameManager* manager) 
+	{
+		gameManager = manager;
+	}
+	MenuAction GetMenuAction()
+	{
+		MenuAction action = menuAction;
+		menuAction = MENU_ACTION_NONE;
+		return action;
+	}
+	bool ConsumeEnterPressed() 
+	{
+		bool pressed = enterPressed;
+		enterPressed = false;
+		return pressed;
+	}
 
 	virtual bool OnEvent(const irr::SEvent& event) 
 	{
-		if (!controller )
+		//Menu events 
+		if (menu) 
 		{
-			return false;
+			MenuAction action = menu->HandleEvent(event);
+
+			if (action != MENU_ACTION_NONE) 
+			{
+				menuAction = action;
+			}
 		}
-		if (event.EventType == irr::EET_KEY_INPUT_EVENT)
+		//keyboard events 
+		if (event.EventType == EET_KEY_INPUT_EVENT) 
 		{
 			if (event.KeyInput.PressedDown)
 			{
-				controller->OnKeyDown(event.KeyInput.Key);
+				if (event.KeyInput.Key == KEY_RETURN) 
+				{
+					enterPressed = true;
+				}
+				//stage 1 mission selection 
+				if (gameManager && gameManager->GetGameState() == PLAYING && gameManager->GetCurrentStage() == 1)
+				{
+					if (event.KeyInput.Key == KEY_KEY_1)
+					{
+						gameManager->SetMission(MISSION_DARK);
+					}
+					else if (event.KeyInput.Key == KEY_KEY_2)
+					{
+						gameManager->SetMission(MISSION_HERO);
+					}
+					else if (event.KeyInput.Key == KEY_KEY_3)
+					{
+						gameManager->SetMission(MISSION_NETURAL);
+					}
+				}
+				//controller keyboard
+				if (controller)
+				{
+					controller->OnKeyDown(event.KeyInput.Key);
+				}
 			}
-			else
+			else 
 			{
-				controller->OnKeyUp(event.KeyInput.Key);
+				if (controller) 
+				{
+					controller->OnKeyUp(event.KeyInput.Key);
+				}
 			}
 			
 		}
-
+		//Mouse events 
 		if (event.EventType == EET_MOUSE_INPUT_EVENT) 
 		{
-			if (event.MouseInput.Event == EMIE_LMOUSE_PRESSED_DOWN)
+			if (!controller) 
+			{
+				return false;
+			}
+			if(event.MouseInput.Event==EMIE_LMOUSE_PRESSED_DOWN)
 			{
 				controller->OnKeyDown(KEY_LBUTTON);
 			}
@@ -55,8 +123,7 @@ public:
 			{
 				controller->OnKeyUp(KEY_LBUTTON);
 			}
-
-			if (event.MouseInput.Event == EMIE_RMOUSE_PRESSED_DOWN)
+			if (event.MouseInput.Event == EMIE_RMOUSE_PRESSED_DOWN) 
 			{
 				controller->OnRightMouseDown();
 			}
@@ -65,7 +132,6 @@ public:
 				controller->OnRightMouseUp();
 			}
 
-			//mouse movement
 			if (event.MouseInput.Event == EMIE_MOUSE_MOVED) 
 			{
 				controller->OnMouseMove(event.MouseInput.X, event.MouseInput.Y);
@@ -82,35 +148,100 @@ void AddStageCollision(ISceneNode* node, IMetaTriangleSelector* metaSelector, IS
 	{
 		return;
 	}
-	//mesh checker
+	//Spawn marker has no collision
+	bool isMarker = (node->getName() == "KeroPoint");
 	IMeshSceneNode* meshNode = dynamic_cast<IMeshSceneNode*>(node);
-
-	if (node->getName() == "KeroPoint")
-	{
-		return;
-	}
-	if (meshNode && meshNode->getMesh())
+	if (!isMarker && meshNode && meshNode->getMesh()) 
 	{
 		ITriangleSelector* selector = smgr->createTriangleSelector(meshNode->getMesh(), meshNode);
-
-		if (selector)
+		if (selector) 
 		{
 			metaSelector->addTriangleSelector(selector);
 			selector->drop();
 		}
 	}
-	
-
-	//checking nodes 
+	//checking child nodes 
 	const list<ISceneNode*>& children = node->getChildren();
-
 	for (auto it = children.begin(); it != children.end(); ++it) 
 	{
 		AddStageCollision(*it, metaSelector, smgr);
 	}
 }
 
+//load current stage 
+bool LoadCurrentStage(IrrlichtDevice* device, GameManager& gameManager, GameEventReceiver& receiver, PlayerController*& playerController, ICameraSceneNode*& camera) 
+{
+	ISceneManager* smgr = device->getSceneManager();
+	IVideoDriver* driver = device->getVideoDriver();
 
+	//Load the stage scene 
+	if (!smgr->loadScene(gameManager.GetStagePath())) 
+	{
+		gameManager.StageLoaded(false);
+		return false;
+	}
+
+	//create collision selector 
+	IMetaTriangleSelector* metaSelector = smgr->createMetaTriangleSelector();
+	if (!metaSelector) 
+	{
+		gameManager.StageLoaded(false);
+		return false;
+	}
+
+	//Collect stage collision geometry
+	AddStageCollision(smgr->getRootSceneNode(), metaSelector, smgr);
+	//Find Keroro's spawn 
+	ISceneNode* keroPoint = smgr->getSceneNodeFromName("KeroPoint");
+	if (!keroPoint) 
+	{
+		metaSelector->drop();
+		gameManager.StageLoaded(false);
+		return false;
+	}
+	vector3df spawnPosition = keroPoint->getPosition();
+    
+	//Create Camera
+	camera = smgr->addCameraSceneNode(nullptr, vector3df(0, 10, -15), vector3df(0, 0, 0));
+	if (!camera) 
+	{
+		metaSelector->drop();
+		gameManager.StageLoaded(false);
+		return false;
+	}
+	camera->setFOV(65.0f * DEGTORAD);
+
+	//create Keroro's controller 
+	playerController = new PlayerController(smgr, driver, smgr->getSceneCollisionManager());
+    
+	receiver.SetController(playerController);
+
+	//Load Keroro 
+	if (!playerController->LoadPlayer("Resources/KERORO2.b3d", spawnPosition)) 
+	{
+		receiver.SetController(nullptr);
+		delete playerController;
+		playerController = nullptr;
+
+		metaSelector->drop();
+		gameManager.StageLoaded(false);
+		return false;
+	}
+	//Keroro world collision
+	playerController->SetWorldCollision(metaSelector);
+	metaSelector->drop();
+
+	//Connect camera 
+	playerController->SetCamera(camera);
+	/*
+	* 
+	* STAGE 1 LOGIC GOES HERE AND CONNECTION TO STAGE1.CPP
+	*/
+	gameManager.StageLoaded(true);
+	return true;
+}
+
+//main
 int main() 
 {
 	GameEventReceiver receiver;
@@ -130,53 +261,24 @@ int main()
 	IGUIEnvironment* gui = device->getGUIEnvironment();
 
 
-	//LOAD STAGE
+	//CREATE MAIN SYSTEMS
+	GameManager gameManager;
+	Menu menu(gui, driver);
 
-	if (!smgr->loadScene("Resources/test_stage.irr")) 
-	{
-		device->drop();
-		return 1;
-	}
-	//CREATE COLLISION SELECTOR
-	IMetaTriangleSelector* metaSelector = smgr->createMetaTriangleSelector();
+	receiver.SetMenu(&menu);
+	receiver.SetGameManager(&gameManager);
 
-	//COLLECT COLLISION GEOMETRY
-	AddStageCollision(smgr->getRootSceneNode(), metaSelector, smgr);
+	PlayerController* playerController = nullptr;
+	ICameraSceneNode* camera = nullptr;
 
-	//CREATE CAMERA
-	ICameraSceneNode* camera = smgr->addCameraSceneNode(nullptr,vector3df(0, 10, -15),vector3df(0, 0, 0));
-	camera->setFOV(65.0f * DEGTORAD);
+	//SPLASH SCREEN
+	menu.ShowSplash();
+	gameManager.SetGameState(SPLASH_SCREEN);
 
-	//CREATE KERORO
-	PlayerController playerController(smgr, driver, smgr->getSceneCollisionManager());
-	receiver.SetController(&playerController);
-
-	//SPAWN KERORO
-	ISceneNode* keroPoint = smgr->getSceneNodeFromName("KeroPoint");
-
-	if (!keroPoint) 
-	{
-		metaSelector->drop();
-		device->drop();
-		return 1;
-	}
-	vector3df spawnPosition = keroPoint->getPosition();
-
-	if (!playerController.LoadPlayer("Resources/KERORO2.b3d", spawnPosition)) 
-	{
-		metaSelector->drop();
-		device->drop();
-		return 1;
-	}
-	//give Keroro collision
-	playerController.SetWorldCollision(metaSelector);
-	metaSelector->drop();
-	playerController.SetCamera(camera);
-
+	u32 splashStartTime = device->getTimer()->getTime();
 
 	//GAME LOOP
 	u32 previousTime = device->getTimer()->getTime();
-	int lastFPS = -1;
 
 	while (device->run()) 
 	{
@@ -188,36 +290,105 @@ int main()
 		{
 			deltaTime = 0.05f;
 		}
+		//SPLASH SCREEN
+		if (gameManager.GetGameState() == SPLASH_SCREEN) 
+		{
+			if (currentTime - splashStartTime >= 5000) 
+			{
+				menu.ShowMainMenu();
+				gameManager.SetGameState(MAIN_MENU);
+			}
+		}
 
-		playerController.Update(deltaTime);
+		//MAIN MENU
+		if (gameManager.GetGameState() == MAIN_MENU) 
+		{
+			MenuAction action = receiver.GetMenuAction();
+			if (action == MENU_ACTION_NEWGAME) 
+			{
+				gameManager.StartNewGame();
+				//show Stage 1 story 
+				menu.ShowBriefing(
+					1,
+					L"20XX"
+					L"Planet Pekopon has became a target for an invasio by a space race Keron"
+					L"Lead by it's leder Sergant Keroro, and his platoon: Major Kururu, Corporal Giroro, Lance Corporal Zeroro and private Tamama"
+					L"KERORO:GERO,GERO,GERO. Time to begun our invasion...Though...I kinda don't want to..."
+					L"GIRORO:SERGANT! Now is not the time to act lazy we have to begin our invasion"
+					L"TAMAMA: Yeah, let's go Sergant-san"
+					L"NOW GO FORTH KERORO AND CHOOSE YOUR DESTINY!"
+				);
+				gameManager.SetGameState(STAGE_BRIEING);
+			}
+			else if (action == MENU_ACTION_CONTINUE) 
+			{
+				//SAVE MANAGER WILL HANDLE THIS
+			}
+			else if (action == MENU_ACTION_EXIT) 
+			{
+				device->closeDevice();
+			}
+		}
 
-		playerController.UpdateCamera();
+		//STAGE BRIEFIENG
+		if (gameManager.GetGameState() == STAGE_BRIEING) 
+		{
+			if (receiver.ConsumeEnterPressed()) 
+			{
+				gameManager.SetGameState(LOADING_STAGE);
+			}
+		}
 
-		
-		//draw scene 
+		//LOAD STAGE
+		if (gameManager.GetGameState() == LOADING_STAGE) 
+		{
+			menu.Clear();
+			if (!LoadCurrentStage(device, gameManager, receiver, playerController, camera)) 
+			{
+				//Stage loading failed 
+				menu.ShowMainMenu();
+				gameManager.SetGameState(MAIN_MENU);
+			}
+			else 
+			{
+				menu.ShowHUD();
+			}
+		}
+
+		//GAMEPLAY
+		if (gameManager.GetGameState() == PLAYING) 
+		{
+			gameManager.Update(deltaTime);
+
+			if (playerController) 
+			{
+				playerController->Update(deltaTime);
+				playerController->UpdateCamera();
+			}
+			//update hud
+			menu.UpdateHUD(
+				gameManager.GetLives(),
+				gameManager.GetObjectiveText(),
+				gameManager.GetObjectiveProgress(),
+				gameManager.GetObjectiveTarget(),
+				gameManager.GetMission(),
+				gameManager.GetRemainingTime(),
+				false
+			);
+		}
+		//DRAW
 		driver->beginScene(true, true, SColor(255, 100, 150, 200));
 		smgr->drawAll();
 		gui->drawAll();
-		
-
 		driver->endScene();
-
-
-		int fps = driver->getFPS();
-
-		if (lastFPS != fps) 
-		{
-			stringw str = L"KERORO PANG BLASTER[";
-			str += driver->getName();
-			str += L"] FPS: ";
-			str += fps;
-
-			device->setWindowCaption(str.c_str());
-
-			lastFPS = fps;
-		}
 	}
-
+	//CLEANUP
+	receiver.SetController(nullptr);
+	if (playerController) 
+	{
+		delete playerController;
+		playerController = nullptr;
+	}
 	device->drop();
 	return 0;
 }

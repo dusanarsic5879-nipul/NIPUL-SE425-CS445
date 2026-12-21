@@ -46,7 +46,7 @@ public:
 	//screens
 	void ShowSplash();
 	void ShowMainMenu();
-	void ShowBriefing(int stage, const wchar_t* objective);
+	void ShowBriefing(int stage, const wchar_t* storyText);
 
 	//HUD
 	void ShowHUD();

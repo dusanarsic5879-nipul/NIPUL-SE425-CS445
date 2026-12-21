@@ -17,10 +17,11 @@ PlayerController::PlayerController(
 	camera = nullptr;
 	collisionAnimator = nullptr;
 
+
 	//movement
-	moveSpeed = 15.0f;
+	moveSpeed = 50.0f;
 	jumpForce = 22.0f;
-	gravity = 55.0f;
+	gravity = 90.0f;
 	verticalVelocity = 0.0f;
 
 	jumpCount = 0;
@@ -67,6 +68,8 @@ PlayerController::~PlayerController()
 	}
 
 	bullets.clear();
+
+	
 }
 
 //load keroro model 
@@ -116,6 +119,7 @@ void PlayerController::SetCamera(ICameraSceneNode* cam)
 {
 	camera = cam;
 }
+
 //World collision 
 void PlayerController::SetWorldCollision(ITriangleSelector* selector) 
 {
@@ -124,10 +128,11 @@ void PlayerController::SetWorldCollision(ITriangleSelector* selector)
 		return;
 	}
 
+	
 	//radius for the platform this is adjustable 
 	vector3df radius(1.0f, 2.0f, 1.0f);
 	//gravity 
-	vector3df gravityVector(0, 0, 0);
+	vector3df gravityVector(0, -0.08f, 0);
 
 	//collision ellipsoid 
 	vector3df translation(0, 1.521f, 0);
@@ -142,6 +147,8 @@ void PlayerController::SetWorldCollision(ITriangleSelector* selector)
 	}
 
 }
+
+
 //Controls when its down
 void PlayerController::OnKeyDown(EKEY_CODE key) 
 {
@@ -275,49 +282,50 @@ void PlayerController::UpdateMovement(f32 deltaTime)
 	player->setPosition(player->getPosition() + horizontalMovement);
 }
 
+
 //jump and double jump 
-void PlayerController::UpdateJump(f32 deltaTime) 
+void PlayerController::UpdateJump(f32 deltaTime)
 {
-	if (!player|| !collisionAnimator) 
-	{
+	if (!player || !collisionAnimator)
 		return;
-	}
-	//tracking position
-	static f32 lastY = player->getPosition().Y;
-	f32 currentY = player->getPosition().Y;
-	//vertical velocity logic
-	if (verticalVelocity <= 0.0f && fabs(currentY - lastY) < 0.001f) 
+
+	// Request jump
+	if (jumpRequested)
 	{
-		grounded = true;
-		jumpCount = 0;
-		verticalVelocity = -2.0f;
-	}
-	else
-	{
-		grounded = false;
-		
-	}
-	//double jump
-	if (jumpRequested) 
-	{
-		if (jumpCount < maxJumps) 
+		if (jumpCount < maxJumps)
 		{
 			verticalVelocity = jumpForce;
 			jumpCount++;
 			grounded = false;
 		}
+
 		jumpRequested = false;
 	}
 
+	// Apply gravity manually
 	verticalVelocity -= gravity * deltaTime;
 
+	// Apply vertical movement
 	vector3df pos = player->getPosition();
-	lastY = pos.Y;
 	pos.Y += verticalVelocity * deltaTime;
 	player->setPosition(pos);
-	
-	
+
+	// Detect whether the collision animator considers
+	bool falling = collisionAnimator->isFalling();
+
+	if (!falling && verticalVelocity <= 0.0f)
+	{
+		grounded = true;
+		verticalVelocity = 0.0f;
+		jumpCount = 0;
+	}
+	else
+	{
+		grounded = true ? false : false;
+	}
 }
+
+
 
 //shooting
 void PlayerController::UpdateShooting(f32 deltaTime) 
