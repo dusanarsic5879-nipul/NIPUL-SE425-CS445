@@ -78,7 +78,7 @@ void Menu::ShowSplash()
 		TrackElement(logoImage);
 
 		//Text under the logo 
-		s32 textWidth = 300;
+		s32 textWidth = 1500;
 		s32 textHeight = 30;
 		s32 padding = 20;
 
@@ -230,7 +230,7 @@ void Menu::ShowBriefing(int stage, const wchar_t* storyText)
 		title->setOverrideFont(briefingFont);
 	}
 	title->setTextAlignment(EGUIA_UPPERLEFT, EGUIA_UPPERLEFT);
-	title->setOverrideColor(SColor(255, 255, 255, 255));
+	title->setOverrideColor(SColor(255, 0, 0, 255));
 	TrackElement(title);
 
 	//Story Text 
@@ -240,7 +240,7 @@ void Menu::ShowBriefing(int stage, const wchar_t* storyText)
 		story->setOverrideFont(briefingFont);
 	}
 	story->setTextAlignment(EGUIA_CENTER, EGUIA_CENTER);
-	story->setOverrideColor(SColor(255, 255, 255, 255));
+	story->setOverrideColor(SColor(255, 0, 0, 255));
 	TrackElement(story);
 
 	//Continue to Stage 
@@ -249,7 +249,7 @@ void Menu::ShowBriefing(int stage, const wchar_t* storyText)
 	{
 		instruction->setOverrideFont(briefingFont);
 	}
-	instruction->setOverrideColor(SColor(255, 255, 255, 255));
+	instruction->setOverrideColor(SColor(255, 0, 0, 255));
 	TrackElement(instruction);
 
 

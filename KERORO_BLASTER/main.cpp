@@ -310,13 +310,13 @@ int main()
 				//show Stage 1 story 
 				menu.ShowBriefing(
 					1,
-					L"20XX"
-					L"Planet Pekopon has became a target for an invasio by a space race Keron"
-					L"Lead by it's leder Sergant Keroro, and his platoon: Major Kururu, Corporal Giroro, Lance Corporal Zeroro and private Tamama"
-					L"KERORO:GERO,GERO,GERO. Time to begun our invasion...Though...I kinda don't want to..."
-					L"GIRORO:SERGANT! Now is not the time to act lazy we have to begin our invasion"
-					L"TAMAMA: Yeah, let's go Sergant-san"
-					L"NOW GO FORTH KERORO AND CHOOSE YOUR DESTINY!"
+					L"20XX\n"
+					L"Planet Pekopon has became a target for an invasio by a space race Keron\n"
+					L"Lead by it's leder Sergant Keroro, and his platoon: Major Kururu, Corporal Giroro, Lance Corporal Zeroro and private Tamama\n"
+					L"KERORO:GERO,GERO,GERO. Time to begun our invasion...Though...I kinda don't want to...\n"
+					L"GIRORO:SERGANT! Now is not the time to act lazy we have to begin our invasion\n"
+					L"TAMAMA: Yeah, let's go Sergant-san\n"
+					L"NOW GO FORTH KERORO AND CHOOSE YOUR DESTINY!\n"
 				);
 				gameManager.SetGameState(STAGE_BRIEING);
 			}

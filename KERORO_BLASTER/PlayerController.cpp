@@ -20,7 +20,7 @@ PlayerController::PlayerController(
 
 	//movement
 	moveSpeed = 50.0f;
-	jumpForce = 22.0f;
+	jumpForce = 66.0f;
 	gravity = 90.0f;
 	verticalVelocity = 0.0f;
 
