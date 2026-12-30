@@ -22,4 +22,8 @@ public:
 	~Bullet();
 	void Update(f32 deltaTime);
 	bool IsDead();
+
+	//enemy
+	vector3df GetPosition();
+	void Destroy();
 };

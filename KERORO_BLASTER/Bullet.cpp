@@ -53,3 +53,18 @@ bool Bullet::IsDead()
 {
 	return dead;
 }
+
+vector3df Bullet::GetPosition() 
+{
+	if (node) 
+    {
+		return node->getPosition();
+    }
+
+	return vector3df(0, 0, 0);
+}
+
+void Bullet::Destroy() 
+{
+	dead = true;
+}

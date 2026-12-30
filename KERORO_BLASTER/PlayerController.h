@@ -9,6 +9,7 @@ using namespace scene;
 using namespace video;
 using namespace io;
 using namespace gui;
+using namespace std;
 
 class PlayerController 
 {
@@ -21,7 +22,7 @@ private:
 	ICameraSceneNode* camera;
 	//ISceneNodeAnimator* gravityAnimator;
 	ISceneNodeAnimatorCollisionResponse* collisionAnimator;
-	std::vector<Bullet*> bullets; //This is multiple bullets so vector
+	vector<Bullet*> bullets; //This is multiple bullets so vector
 	vector3df movement;
 	
 	
@@ -96,6 +97,7 @@ public:
 	void UpdateCamera();
 
 	void Shoot();
+	vector<Bullet*>& GetBullets();
 	IAnimatedMeshSceneNode* GetPlayer();
 
 

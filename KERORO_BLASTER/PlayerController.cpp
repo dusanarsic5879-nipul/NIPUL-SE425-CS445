@@ -372,6 +372,12 @@ void PlayerController::Shoot()
 	currentAnimation = IDLE;
 }
 
+//Get bullets 
+vector<Bullet*>& PlayerController::GetBullets() 
+{
+	return bullets;
+}
+
 //animation 
 void PlayerController::UpdateAnimation() 
 {
